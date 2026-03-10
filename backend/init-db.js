@@ -1,34 +1,32 @@
 const mysql = require('mysql2/promise');
-const fs = require('fs');
-const path = require('path');
+require('dotenv').config();
 
-async function initializeDatabase() {
-  const connection = await mysql.createConnection({
-    host: 'localhost',
-    user: 'root',
-    password: 'Nithya@8179'
+const pool = mysql.createPool({
+  host:     process.env.DB_HOST,
+  user:     process.env.DB_USER,
+  password: process.env.DB_PASSWORD,
+  database: process.env.DB_NAME,
+  port:     parseInt(process.env.DB_PORT) || 3306,
+  waitForConnections: true,
+  connectionLimit: 10,
+  queueLimit: 0,
+  ssl: {
+    rejectUnauthorized: false
+  },
+  connectTimeout: 30000
+});
+
+pool.getConnection()
+  .then(conn => {
+    console.log('✅ Database connected successfully');
+    conn.release();
+  })
+  .catch(err => {
+    console.error('❌ Database connection failed:', err.message);
+    console.error('Host:', process.env.DB_HOST);
+    console.error('Port:', process.env.DB_PORT);
+    console.error('User:', process.env.DB_USER);
+    console.error('Database:', process.env.DB_NAME);
   });
 
-  try {
-    const schemaPath = path.join(__dirname, 'config', 'schema.sql');
-    const schema = fs.readFileSync(schemaPath, 'utf8');
-    
-    // Split by semicolon and execute each statement
-    const statements = schema.split(';').filter(stmt => stmt.trim());
-    
-    for (const statement of statements) {
-      if (statement.trim()) {
-        await connection.query(statement);
-        console.log('Executed: ' + statement.substring(0, 50) + '...');
-      }
-    }
-    
-    console.log('✅ Database initialized successfully!');
-  } catch (err) {
-    console.error('❌ Error initializing database:', err.message);
-  } finally {
-    await connection.end();
-  }
-}
-
-initializeDatabase();
+module.exports = pool;
